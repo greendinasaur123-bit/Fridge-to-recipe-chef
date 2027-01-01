@@ -1,0 +1,87 @@
+"""Ingredient detection with Google's pretrained OWL-ViT model.
+
+The model runs locally on the CPU, so no API key is needed.
+"""
+
+import streamlit as st
+import torch
+from PIL import Image, ImageDraw, ImageFont, ImageOps
+from transformers import OwlViTForObjectDetection, OwlViTProcessor
+
+MODEL_NAME = "google/owlvit-base-patch32"
+
+# Detections below this score are thrown away. The slider in app.py starts here.
+MIN_SCORE = 0.05
+
+# The model shrinks images to 768x768 anyway, so huge phone photos only waste memory.
+MAX_IMAGE_SIDE = 1600
+
+
+@st.cache_resource(show_spinner="Loading the image-recognition model…")
+def load_model() -> tuple[OwlViTProcessor, OwlViTForObjectDetection]:
+    """Download the model once, then share it between all users of the app."""
+    processor = OwlViTProcessor.from_pretrained(MODEL_NAME)
+    # CPU is used so the app can run without a GPU.
+    model = OwlViTForObjectDetection.from_pretrained(MODEL_NAME).eval()
+    return processor, model
+
+
+def open_photo(file) -> Image.Image:
+    """Open an uploaded photo the right way up and at a sensible size."""
+    image = Image.open(file)
+    # Phones often save photos sideways plus a "rotate me" note (EXIF). Apply it.
+    image = ImageOps.exif_transpose(image).convert("RGB")
+    image.thumbnail((MAX_IMAGE_SIDE, MAX_IMAGE_SIDE))
+    return image
+
+
+def detect(image: Image.Image, labels: list[str]) -> list[dict]:
+    """Find labels in the image. Returns dicts with label, score and box.
+
+    Why not pipeline("zero-shot-object-detection")? It runs the whole image
+    model again for every label. Passing all labels together needs one run only.
+    """
+    processor, model = load_model()
+    inputs = processor(text=[labels], images=image, return_tensors="pt")
+
+    # inference_mode skips the bookkeeping that is only needed for training.
+    with torch.inference_mode():
+        outputs = model(**inputs)
+
+    result = processor.image_processor.post_process_object_detection(
+        outputs,
+        threshold=MIN_SCORE,
+        target_sizes=torch.tensor([[image.height, image.width]]),
+    )[0]
+
+    detections = [
+        {"label": labels[int(index)], "score": float(score), "box": box.tolist()}
+        for score, index, box in zip(result["scores"], result["labels"], result["boxes"])
+    ]
+    return sorted(detections, key=lambda d: d["score"], reverse=True)
+
+
+def best_per_label(detections: list[dict], threshold: float) -> list[dict]:
+    """Keep the highest-scoring detection of each ingredient above the threshold."""
+    best: dict[str, dict] = {}
+    for item in detections:  # already sorted, so the first one seen is the best
+        if item["score"] >= threshold:
+            best.setdefault(item["label"], item)
+    return list(best.values())
+
+
+def draw_boxes(image: Image.Image, detections: list[dict]) -> Image.Image:
+    """Return a copy of the image with a labelled box around each detection."""
+    canvas = image.copy()
+    draw = ImageDraw.Draw(canvas)
+    size = max(14, max(image.size) // 45)
+    font = ImageFont.load_default(size=size)
+    for item in detections:
+        x1, y1, x2, y2 = item["box"]
+        text = f" {item['label']} {item['score']:.0%} "
+        draw.rectangle((x1, y1, x2, y2), outline="#1b7f3b", width=max(2, size // 6))
+        # Keep the label inside the picture even when the box touches the edge.
+        corner = (max(0, x1), max(0, y1))
+        draw.rectangle(draw.textbbox(corner, text, font=font), fill="#1b7f3b")
+        draw.text(corner, text, fill="white", font=font)
+    return canvas
