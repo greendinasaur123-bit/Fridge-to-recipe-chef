@@ -1,0 +1,256 @@
+"""Recipe data and matching logic.
+
+This file has no Streamlit or AI code in it, so it is easy to read and test.
+To add a recipe, copy one of the dictionaries in RECIPES and edit it.
+"""
+
+# A practical starter list. Object detection is limited to these candidate labels.
+INGREDIENT_LABELS = [
+    "apple", "banana", "orange", "lemon", "tomato", "potato", "onion",
+    "carrot", "cucumber", "bell pepper", "broccoli", "spinach", "lettuce",
+    "cabbage", "mushroom", "corn", "peas", "avocado", "garlic",
+    "egg", "milk", "cheese", "yogurt", "butter", "bread",
+    "chicken", "fish", "sausage", "beef", "rice", "pasta"
+]
+
+RECIPES = [
+    {
+        "name": "Cheesy Vegetable Omelette",
+        "ingredients": ["egg", "cheese", "tomato", "onion", "spinach", "bell pepper"],
+        "instructions": [
+            "Chop the vegetables into small pieces.",
+            "Beat the eggs in a bowl and season with salt and pepper.",
+            "Cook the onion and vegetables in a lightly oiled pan.",
+            "Pour in the eggs, add cheese and cook until set.",
+            "Fold the omelette and serve warm."
+        ],
+        "time": "15 minutes",
+        "tag": "Breakfast"
+    },
+    {
+        "name": "Tomato Garlic Pasta",
+        "ingredients": ["pasta", "tomato", "garlic", "onion", "cheese"],
+        "instructions": [
+            "Boil the pasta according to its packet instructions.",
+            "Cook chopped onion and garlic in a pan.",
+            "Add chopped tomatoes and simmer until they soften.",
+            "Mix in the cooked pasta and a little pasta water.",
+            "Top with cheese and serve."
+        ],
+        "time": "25 minutes",
+        "tag": "Lunch / Dinner"
+    },
+    {
+        "name": "Chicken and Vegetable Stir-Fry",
+        "ingredients": ["chicken", "carrot", "broccoli", "bell pepper", "onion", "garlic"],
+        "instructions": [
+            "Cut the chicken and vegetables into bite-sized pieces.",
+            "Cook the chicken thoroughly in a hot pan.",
+            "Add onion, garlic and the other vegetables.",
+            "Stir-fry until the vegetables are tender but still slightly crisp.",
+            "Season to taste and serve with rice if available."
+        ],
+        "time": "25 minutes",
+        "tag": "Lunch / Dinner"
+    },
+    {
+        "name": "Potato and Egg Breakfast",
+        "ingredients": ["potato", "egg", "onion", "tomato"],
+        "instructions": [
+            "Dice the potatoes and cook them in a pan until golden and tender.",
+            "Add chopped onion and tomato.",
+            "Make space in the pan and add the eggs.",
+            "Cook until the eggs are done to your preference.",
+            "Season and serve."
+        ],
+        "time": "20 minutes",
+        "tag": "Breakfast"
+    },
+    {
+        "name": "Fresh Garden Salad",
+        "ingredients": ["lettuce", "cucumber", "tomato", "carrot", "avocado"],
+        "instructions": [
+            "Wash all vegetables thoroughly.",
+            "Chop the lettuce, cucumber and tomato.",
+            "Grate the carrot and slice the avocado.",
+            "Combine everything in a bowl.",
+            "Add your favourite dressing and toss gently."
+        ],
+        "time": "10 minutes",
+        "tag": "Light meal"
+    },
+    {
+        "name": "Creamy Banana Yogurt Bowl",
+        "ingredients": ["banana", "yogurt", "apple"],
+        "instructions": [
+            "Add yogurt to a serving bowl.",
+            "Slice the banana and apple.",
+            "Arrange the fruit over the yogurt.",
+            "Add nuts or honey if you have them.",
+            "Serve immediately."
+        ],
+        "time": "5 minutes",
+        "tag": "Snack"
+    },
+    {
+        "name": "Cheesy Garlic Toast",
+        "ingredients": ["bread", "cheese", "garlic", "butter"],
+        "instructions": [
+            "Mix softened butter with finely chopped garlic.",
+            "Spread the mixture over the bread.",
+            "Add grated or sliced cheese.",
+            "Toast in a pan or oven until crisp and melted.",
+            "Serve warm."
+        ],
+        "time": "10 minutes",
+        "tag": "Snack"
+    },
+    {
+        "name": "Simple Vegetable Fried Rice",
+        "ingredients": ["rice", "egg", "carrot", "peas", "onion"],
+        "instructions": [
+            "Use cooked, cooled rice if available.",
+            "Cook chopped onion, carrot and peas in a pan.",
+            "Add the egg and scramble it.",
+            "Stir in the rice and mix thoroughly.",
+            "Season to taste and heat until piping hot."
+        ],
+        "time": "15 minutes",
+        "tag": "Lunch / Dinner"
+    },
+    {
+        "name": "Lemon Garlic Butter Fish",
+        "ingredients": ["fish", "lemon", "garlic", "butter"],
+        "instructions": [
+            "Pat the fish dry and season with salt and pepper.",
+            "Melt the butter in a pan and gently cook the chopped garlic.",
+            "Add the fish and cook on both sides until it is opaque and flakes easily.",
+            "Squeeze over the lemon juice.",
+            "Serve straight away."
+        ],
+        "time": "15 minutes",
+        "tag": "Lunch / Dinner"
+    },
+    {
+        "name": "Beef and Cabbage Stir-Fry",
+        "ingredients": ["beef", "cabbage", "carrot", "onion", "garlic"],
+        "instructions": [
+            "Slice the beef, cabbage, carrot and onion thinly.",
+            "Cook the beef in a hot oiled pan until browned and cooked through.",
+            "Add the onion and garlic and cook for two minutes.",
+            "Add the carrot and cabbage and stir-fry until just tender.",
+            "Season to taste and serve with rice if available."
+        ],
+        "time": "25 minutes",
+        "tag": "Lunch / Dinner"
+    },
+    {
+        "name": "Creamy Mushroom and Corn Pasta",
+        "ingredients": ["pasta", "mushroom", "corn", "milk", "butter", "cheese"],
+        "instructions": [
+            "Boil the pasta according to its packet instructions.",
+            "Fry the sliced mushrooms in butter until golden.",
+            "Add the corn and milk and simmer gently for three minutes.",
+            "Stir in the cheese until the sauce thickens.",
+            "Mix in the cooked pasta and serve."
+        ],
+        "time": "25 minutes",
+        "tag": "Lunch / Dinner"
+    },
+    {
+        "name": "Sausage and Potato Skillet",
+        "ingredients": ["sausage", "potato", "onion", "bell pepper"],
+        "instructions": [
+            "Dice the potatoes and fry them until nearly tender.",
+            "Add the sliced sausage, onion and bell pepper.",
+            "Cook until the sausage is cooked through and the potatoes are golden.",
+            "Season and serve."
+        ],
+        "time": "30 minutes",
+        "tag": "Lunch / Dinner"
+    },
+    {
+        "name": "Citrus Fruit Salad",
+        "ingredients": ["orange", "apple", "banana", "lemon"],
+        "instructions": [
+            "Peel and slice the orange and banana, and chop the apple.",
+            "Put the fruit in a bowl.",
+            "Squeeze over a little lemon juice to stop the fruit browning.",
+            "Toss gently and serve chilled."
+        ],
+        "time": "10 minutes",
+        "tag": "Snack"
+    }
+]
+
+# Other names people may type, including Roman Urdu and Urdu.
+ALIASES = {
+    "capsicum": "bell pepper", "pea": "peas", "curd": "yogurt", "yoghurt": "yogurt",
+    "seb": "apple", "سیب": "apple",
+    "kela": "banana", "کیلا": "banana",
+    "malta": "orange", "مالٹا": "orange",
+    "nimbu": "lemon", "lemu": "lemon", "لیموں": "lemon",
+    "tamatar": "tomato", "ٹماٹر": "tomato",
+    "aloo": "potato", "آلو": "potato",
+    "pyaz": "onion", "پیاز": "onion",
+    "gajar": "carrot", "گاجر": "carrot",
+    "kheera": "cucumber", "کھیرا": "cucumber",
+    "shimla mirch": "bell pepper", "شملہ مرچ": "bell pepper",
+    "palak": "spinach", "پالک": "spinach",
+    "band gobi": "cabbage", "بند گوبھی": "cabbage",
+    "makai": "corn", "مکئی": "corn",
+    "matar": "peas", "مٹر": "peas",
+    "lehsan": "garlic", "لہسن": "garlic",
+    "anda": "egg", "انڈا": "egg", "انڈے": "egg",
+    "doodh": "milk", "دودھ": "milk",
+    "dahi": "yogurt", "دہی": "yogurt",
+    "makhan": "butter", "مکھن": "butter",
+    "double roti": "bread", "ڈبل روٹی": "bread",
+    "murghi": "chicken", "مرغی": "chicken",
+    "machli": "fish", "مچھلی": "fish",
+    "chawal": "rice", "چاول": "rice",
+}
+
+
+def normalise(name: str) -> str:
+    """Turn what the user typed into one of our labels when we can.
+
+    "Eggs" -> "egg", "tomatoes" -> "tomato", "aloo" -> "potato".
+    Unknown ingredients are returned in lower case, otherwise unchanged.
+    """
+    name = " ".join(name.lower().split())
+    # Try the word itself, then without a plural "s" or "es".
+    for candidate in (name, name.removesuffix("s"), name.removesuffix("es")):
+        candidate = ALIASES.get(candidate, candidate)
+        if candidate in INGREDIENT_LABELS:
+            return candidate
+    return name
+
+
+def normalise_all(names: list[str]) -> list[str]:
+    """Normalise a list, dropping blanks and duplicates but keeping the order."""
+    return list(dict.fromkeys(n for n in map(normalise, names) if n))
+
+
+def rank_recipes(available: list[str], tag: str | None = None) -> list[dict]:
+    """Return matching recipes, the most complete ones first.
+
+    Each result holds the recipe plus the ingredients you have and still need.
+    """
+    have = set(normalise_all(available))
+    results = []
+    for recipe in RECIPES:
+        if tag and recipe["tag"] != tag:
+            continue
+        matched = [x for x in recipe["ingredients"] if x in have]
+        missing = [x for x in recipe["ingredients"] if x not in have]
+        if matched:
+            results.append({"recipe": recipe, "matched": matched, "missing": missing})
+
+    # Sort by the share of the recipe you already have. Counting matches alone
+    # would put a half-complete 6-item recipe above a complete 2-item one.
+    results.sort(
+        key=lambda r: (len(r["matched"]) / len(r["recipe"]["ingredients"]), len(r["matched"])),
+        reverse=True,
+    )
+    return results
